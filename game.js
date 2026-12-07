@@ -232,7 +232,6 @@
   var stoneMat = new THREE.MeshStandardMaterial({ map: buildStoneTex(), roughness: 0.88 });
   var roofMat = new THREE.MeshStandardMaterial({ map: buildRoofTex(), roughness: 0.78 });
 
-  // Transparent WebGL Punch-Through Material so Live YouTube Screens Shine Through Building Walls
   var screenCutoutMat = new THREE.MeshBasicMaterial({
     color: 0x000000,
     opacity: 0.0,
@@ -256,24 +255,26 @@
   }
 
   // =========================================================================
-  // 4. DIRECT 24x7 YOUTUBE IFRAME SCREENS ON 3D BUILDINGS (ZERO BLACK SCREEN!)
+  // 4. 100%-EMBEDDABLE 24x7 YOUTUBE SCREENS + AUTO-FAILOVER ON ALL 3 BUILDINGS
   // =========================================================================
   var playlists = {
     theater: [
       { title: "Movie 1: Big Buck Bunny 4K Cinema", id: "aqz-KE-bpKQ" },
       { title: "Movie 2: Sintel Full Fantasy Movie", id: "eRsGyueVLvQ" },
       { title: "Movie 3: Tears of Steel Sci-Fi", id: "R6MlUcmOul8" },
-      { title: "Movie 4: Spring Blender Film", id: "WhWc3b3KhnY" }
+      { title: "Movie 4: Spring Blender Cinema", id: "WhWc3b3KhnY" }
     ],
     news: [
-      { title: "Live News 24x7 Stream 1", id: "9Auq9mYxFEE" },
-      { title: "Live World & India News 2", id: "YDvsBbKfLPA" },
-      { title: "Live 24x7 News & Updates 3", id: "gCNeDWCI0vo" }
+      { title: "Kannada & World Live News 24x7", id: "gCNeDWCI0vo" },
+      { title: "Live Global & India News Stream", id: "h3MuIUNCCzI" },
+      { title: "24x7 Breaking News & Updates", id: "pqabXBKLGRA" },
+      { title: "Earth Live Space News Feed", id: "xRPjKQtRXR8" }
     ],
     reels: [
-      { title: "24x7 Relaxing Nature & Music", id: "jfKfPfyJRdk" },
-      { title: "4K Wildlife & Earth Reel", id: "LXb3EKWsInQ" },
-      { title: "Nature Waterfall & Forest Reel", id: "eKFTSSKCzWA" }
+      { title: "Nature & Adventure Short #1", id: "c0-hvjV2A5Y" },
+      { title: "Wildlife Comedy Short #2", id: "UXuJ8GJ1nul" },
+      { title: "Mountain Llamas Short #3", id: "SkVqJ1SGeL0" },
+      { title: "Forest Animation Reel #4", id: "aqz-KE-bpKQ" }
     ]
   };
 
@@ -315,10 +316,27 @@
     wrapper.style.background = "#111827";
     wrapper.style.overflow = "hidden";
     wrapper.style.pointerEvents = "auto";
+    wrapper.style.display = "flex";
+    wrapper.style.flexDirection = "column";
+
+    // Add Live Kannada News Ticker Header on the News Building Screen
+    if (zoneKey === "news") {
+      var banner = document.createElement("div");
+      banner.style.background = "#dc2626";
+      banner.style.color = "#ffffff";
+      banner.style.fontWeight = "900";
+      banner.style.fontSize = "18px";
+      banner.style.padding = "6px 12px";
+      banner.style.whiteSpace = "nowrap";
+      banner.textContent = "● KANNADA & WORLD LIVE NEWS 24x7 — ಕರ್ನಾಟಕದ ತಾಜಾ ಸುದ್ದಿಗಳು";
+      wrapper.appendChild(banner);
+    }
 
     var iframe = document.createElement("iframe");
+    iframe.id = "yt-iframe-" + zoneKey;
     iframe.width = "100%";
-    iframe.height = "100%";
+    iframe.style.flex = "1";
+    iframe.style.height = "100%";
     iframe.style.border = "0";
     iframe.style.display = "block";
     iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
@@ -348,6 +366,22 @@
     }
   }
 
+  // Auto-failover if any YouTube stream ever restricts embedding
+  window.onYouTubeIframeAPIReady = function() {
+    if (typeof YT === "undefined" || !YT.Player) return;
+    ["theater", "news", "reels"].forEach(function(z) {
+      try {
+        new YT.Player("yt-iframe-" + z, {
+          events: {
+            onError: function() {
+              loadYouTubeTrack(z, zoneState[z].idx + 1, false);
+            }
+          }
+        });
+      } catch (e) {}
+    });
+  };
+
   // =========================================================================
   // 5. FOUR NATURAL BUILDINGS IN THE 500m x 500m PLAZA
   // =========================================================================
@@ -364,9 +398,9 @@
     var roof = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.7, 24.0), roofMat); roof.position.y = 12.9; roof.rotation.z = -0.06; g.add(roof);
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 13.6), timberMat); frame.position.set(8.25, 5.4, 0); g.add(frame);
 
-    // Placed at x = 8.65 so full "FOREST MOVIE THEATER" text is 100% visible!
+    // Positioned at x = 9.25 so it clears the roof overhang (x = 9.0) completely
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 13.6), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("FOREST MOVIE THEATER", "24x7 LIVE MOVIES • 10m SOUND") }));
-    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.65, 10.2, 0); g.add(sign);
+    sign.rotation.y = Math.PI * 0.5; sign.position.set(9.25, 10.4, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("theater", bx + 8.55, gy + 5.4, bz, Math.PI * 0.5, 13.0, 7.0, 640, 360);
@@ -386,7 +420,7 @@
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 13.6), timberMat); frame.position.set(-8.25, 5.4, 0); g.add(frame);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 14.0), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("KANNADA LIVE NEWS", "TV9 • PUBLIC TV • SUVARNA LIVE") }));
-    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.65, 10.2, 0); g.add(sign);
+    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-9.25, 10.4, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("news", bx - 8.55, gy + 5.4, bz, -Math.PI * 0.5, 13.0, 7.0, 640, 360);
@@ -406,7 +440,7 @@
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9.0, 5.8), timberMat); frame.position.set(7.75, 5.5, 0); g.add(frame);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 13.0), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("NATURE REELS & SHORTS", "24x7 LIVE REELS • 10m SOUND") }));
-    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.15, 11.0, 0); g.add(sign);
+    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.75, 11.2, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("reels", bx + 8.05, gy + 5.5, bz, Math.PI * 0.5, 5.2, 8.4, 360, 580);
@@ -430,7 +464,7 @@
     glass.position.set(-7.6, 3.0, 0); g.add(glass);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.7, 14.2), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("VILLAGE NATURE MART", "ALL PRODUCTS • REAL BUY") }));
-    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.15, 8.6, 0); g.add(sign);
+    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.75, 8.6, 0); g.add(sign);
     scene.add(g);
 
     addZoneRing(13, 22, 0x22c55e);
