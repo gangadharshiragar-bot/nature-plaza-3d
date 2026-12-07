@@ -1,3 +1,4 @@
+// Namma Grama 1000m v3 — Safe Storage, Instant Start, 24x7 Screens & Full Village
 (function() {
   var webglHost = document.getElementById("webgl-layer");
   var css3dHost = document.getElementById("css3d-layer");
@@ -5,7 +6,21 @@
 
   var CDN_BASE = "https://cdn.jsdelivr.net/gh/gangadharshiragar-bot/nature-plaza-3d@main/";
 
-  // Try locking mobile screen to Landscape automatically
+  // Safe Storage Wrapper (Prevents crashes in Chrome Incognito / Private Mode)
+  var memStorage = {};
+  function safeGet(key, fallback) {
+    try {
+      var v = window.localStorage.getItem(key);
+      return v !== null ? v : fallback;
+    } catch (e) {
+      return memStorage[key] !== undefined ? memStorage[key] : fallback;
+    }
+  }
+  function safeSet(key, val) {
+    memStorage[key] = val;
+    try { window.localStorage.setItem(key, val); } catch (e) {}
+  }
+
   function requestMobileLandscape() {
     try {
       if (document.documentElement.requestFullscreen && window.innerWidth < 900) {
@@ -37,34 +52,37 @@
   // =========================================================================
   // 1. INSTAGRAM-STYLE FOLLOW / FOLLOWERS & VILLAGE FEED SYSTEM
   // =========================================================================
-  var myId = localStorage.getItem("np_uid") || ("u_" + Math.random().toString(36).substr(2, 8));
-  localStorage.setItem("np_uid", myId);
+  var myId = safeGet("np_uid", "");
+  if (!myId) {
+    myId = "u_" + Math.random().toString(36).substr(2, 8);
+    safeSet("np_uid", myId);
+  }
+
+  var defaultPosts = [
+    { id: "p1", author: "Ravi Kumar", text: "Watching movies at Grand Village Theater with 100m surround sound!", likes: 14, liked: false, time: "10m ago" },
+    { id: "p2", author: "Ananya S", text: "Drinking hot masala tea near Amrut Tulya Tea Shop & Village Temple.", likes: 22, liked: true, time: "25m ago" },
+    { id: "p3", author: "Kiran Gowda", text: "Swimming in the village river and riding the Waterpark Ferris Wheel!", likes: 19, liked: false, time: "1h ago" }
+  ];
 
   var socialStore = {
-    name: localStorage.getItem("np_name") || "Gangadhar",
-    bio: localStorage.getItem("np_bio") || "Exploring 1000m Grand Village World!",
-    following: JSON.parse(localStorage.getItem("np_following") || '["bot_ravi","bot_ananya"]'),
-    followers: JSON.parse(localStorage.getItem("np_followers") || '["bot_ravi","bot_kiran","bot_priya"]'),
-    posts: JSON.parse(localStorage.getItem("np_posts") || JSON.stringify([
-      { id: "p1", author: "Ravi Kumar", text: "Watching movies at Forest Theater with 100m surround sound!", likes: 14, liked: false, time: "10m ago" },
-      { id: "p2", author: "Ananya S", text: "Drinking hot masala tea near Malgudi Tea Shop & Village Temple.", likes: 22, liked: true, time: "25m ago" },
-      { id: "p3", author: "Kiran Gowda", text: "Swimming in the village river and riding the Waterpark Ferris Wheel!", likes: 19, liked: false, time: "1h ago" }
-    ]))
+    name: safeGet("np_name", "Gangadhar"),
+    following: JSON.parse(safeGet("np_following", '["bot_ravi","bot_ananya"]')),
+    followers: JSON.parse(safeGet("np_followers", '["bot_ravi","bot_kiran","bot_priya"]')),
+    posts: JSON.parse(safeGet("np_posts", JSON.stringify(defaultPosts)))
   };
 
   var knownDirectory = {
-    "bot_ravi": { name: "Ravi Kumar", role: "Village Explorer" },
-    "bot_ananya": { name: "Ananya S", role: "Tea & Temple Guide" },
-    "bot_kiran": { name: "Kiran Gowda", role: "Waterpark Rider" },
-    "bot_priya": { name: "Priya Hegde", role: "Nature Photographer" }
+    "bot_ravi": { name: "Ravi Kumar" },
+    "bot_ananya": { name: "Ananya S" },
+    "bot_kiran": { name: "Kiran Gowda" },
+    "bot_priya": { name: "Priya Hegde" }
   };
 
   function saveSocialState() {
-    localStorage.setItem("np_name", socialStore.name);
-    localStorage.setItem("np_bio", socialStore.bio);
-    localStorage.setItem("np_following", JSON.stringify(socialStore.following));
-    localStorage.setItem("np_followers", JSON.stringify(socialStore.followers));
-    localStorage.setItem("np_posts", JSON.stringify(socialStore.posts));
+    safeSet("np_name", socialStore.name);
+    safeSet("np_following", JSON.stringify(socialStore.following));
+    safeSet("np_followers", JSON.stringify(socialStore.followers));
+    safeSet("np_posts", JSON.stringify(socialStore.posts));
   }
 
   function getFollowStatus(targetId) {
@@ -82,7 +100,7 @@
     if (idx === -1) {
       socialStore.following.push(targetId);
       nowFollowing = true;
-      showToast("You are now following " + targetName + "!");
+      showToast("Following " + targetName + "!");
     } else {
       socialStore.following.splice(idx, 1);
       showToast("Unfollowed " + targetName);
@@ -114,7 +132,6 @@
     if (fwerEl) fwerEl.textContent = socialStore.followers.length;
     if (postCntEl) postCntEl.textContent = socialStore.posts.length;
 
-    // Render People / Follow List
     var peopleBox = document.getElementById("ig-people-list");
     if (peopleBox) {
       var allIds = Object.keys(knownDirectory);
@@ -145,7 +162,6 @@
       }
     }
 
-    // Render Instagram-Style Village Feed
     var feedBox = document.getElementById("ig-feed-list");
     if (feedBox) {
       var fHtml = "";
@@ -174,7 +190,6 @@
     }
   }
 
-  // Dashboard Tabs & New Post Handler
   var tabBtns = document.querySelectorAll(".dash-tab-btn");
   for (var tb = 0; tb < tabBtns.length; tb++) {
     tabBtns[tb].addEventListener("click", function() {
@@ -192,12 +207,13 @@
   if (postSubmitBtn) {
     postSubmitBtn.addEventListener("click", function() {
       var inp = document.getElementById("ig-post-input");
-      var txt = (inp.value || "").trim();
+      var txt = inp ? (inp.value || "").trim() : "";
       if (!txt) return;
-      var curName = (document.getElementById("player-name-input").value || "").trim() || socialStore.name;
+      var nameEl = document.getElementById("player-name-input");
+      var curName = (nameEl && nameEl.value.trim()) ? nameEl.value.trim() : socialStore.name;
       socialStore.name = curName;
       socialStore.posts.unshift({ id: "p_" + Date.now(), author: curName, text: txt, likes: 1, liked: true, time: "Just now" });
-      inp.value = "";
+      if (inp) inp.value = "";
       saveSocialState();
       refreshDashboardSocialUI();
       showToast("Posted to Village Feed!");
@@ -236,7 +252,6 @@
   var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.2, 1150);
   camera.rotation.order = "YXZ";
 
-  // Sky Dome
   var sunDir = new THREE.Vector3(0.35, 0.45, -0.82).normalize();
   var skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -294,27 +309,20 @@
   function getTerrainHeight(x, z) {
     var rz = getRiverZ(x);
     var distRiver = Math.abs(z - rz);
-
-    // Outer Scenic Hills Beyond 420m
     var edgeDist = Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - 420);
     var mountains = Math.pow(edgeDist * 0.032, 1.55) * 22.0;
 
-    // Gentle Village Flatness in Core (X in [-280, +280], Z in [-190, +280])
     var villageFlat = smoothstep(320, 260, Math.abs(x)) * smoothstep(-200, -175, z) * smoothstep(310, 260, z);
     var hills = (Math.sin(x * 0.02 + z * 0.018) * 2.2 + Math.cos(x * 0.04 - z * 0.03) * 1.1) * (1.0 - villageFlat);
     var landH = 0.85 + mountains + hills;
 
-    // Swimmable River Channel (Bed goes down to -2.2m so user can swim freely!)
     if (distRiver < 16.0) {
       var bankT = smoothstep(10.0, 16.0, distRiver);
       return -2.2 * (1.0 - bankT) + landH * bankT;
     }
-
-    // Swimmable Waterpark Wave Pool (X in [-126, -94], Z in [120, 146])
     if (x > -126 && x < -94 && z > 120 && z < 146) {
       return -1.4;
     }
-
     return landH;
   }
   function getSurfaceHeight(x, z) {
@@ -340,7 +348,6 @@
     var vy = getTerrainHeight(vx, vz);
     posAttr.setY(i, vy);
 
-    // Clean Village Road Network (N-S at X = -180, 0, +180; E-W at Z = -120, 0, +95, +190)
     var onNS = (Math.abs(vx - 0) < 5.5 || Math.abs(vx - (-180)) < 5.5 || Math.abs(vx - 180) < 5.5) && vz > -380 && vz < 360;
     var onEW = (Math.abs(vz - 0) < 5.5 || Math.abs(vz - (-120)) < 5.5 || Math.abs(vz - 95) < 5.5 || Math.abs(vz - 190) < 5.5) && Math.abs(vx) < 260;
     var onShoulder = (Math.abs(vx - 0) < 7.2 || Math.abs(vx - (-180)) < 7.2 || Math.abs(vx - 180) < 7.2 ||
@@ -364,7 +371,6 @@
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // River Water Surface (Y = 0.0) & 3 Village Bridges
   var riverPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(1000, 90),
     new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.14, metalness: 0.45, transparent: true, opacity: 0.85 })
@@ -461,9 +467,7 @@
 
   // =========================================================================
   // 5. 100%-EMBEDDABLE 24x7 YOUTUBE SCREENS (MOVIES, KANNADA NEWS, REELS)
-  //    Spaced > 350m Apart With 100m Surround Sound Radius!
   // =========================================================================
-  // Verified open-embed YouTube IDs that work on all domains (.blogspot.com) without black boxes
   var playlists = {
     theater: [
       { title: "Movie 1: Big Buck Bunny 4K Cinema", id: "aqz-KE-bpKQ" },
@@ -472,7 +476,7 @@
       { title: "Movie 4: Spring Blender Cinema", id: "WhWc3b3KhnY" }
     ],
     news: [
-      { title: "TV9 & Karnataka Live News Broadcast 1", id: "YE7VzlLtp-4" },
+      { title: "Kannada & World Live News Broadcast 1", id: "YE7VzlLtp-4" },
       { title: "Public TV & India Live Updates 2", id: "LXb3EKWsInQ" },
       { title: "Suvarna News & Global Feature 3", id: "eRsGyueVLvQ" },
       { title: "News18 Kannada & Tech Bulletin 4", id: "R6MlUcmOul8" }
@@ -509,7 +513,6 @@
     } catch (e) {}
   }
 
-  // Fetch Live Headlines for Kannada News Screen Banner
   var liveNewsTickerText = "● KANNADA LIVE NEWS 24x7 — ಕರ್ನಾಟಕದ ಇಂದಿನ ಪ್ರಮುಖ ಸುದ್ದಿಗಳು • ಬೆಂಗಳೂರು ಹಾಗೂ ರಾಜ್ಯದ ನೇರ ವರದಿ • 100m ಸುತ್ತಮುತ್ತ ಧ್ವನಿ ಕೇಳಿ";
   fetch("https://api.rss2json.com/v1/api.json?rss_url=https://timesofindia.indiatimes.com/rssfeedstopstories.cms")
     .then(function(r) { return r.json(); })
@@ -604,7 +607,7 @@
   }
 
   // =========================================================================
-  // 6. COMPLETE 1000m x 1000m VILLAGE LANDMARKS (ALL IN PROPER PLACES!)
+  // 6. COMPLETE 1000m x 1000m VILLAGE LANDMARKS
   // =========================================================================
 
   // A. GRAND VILLAGE ENTRANCE ARCH (X = 0, Z = 65)
@@ -626,7 +629,7 @@
     scene.add(g);
   })();
 
-  // B. MEDIA BUILDING 1: FOREST MOVIE THEATER (X = -194, Z = -120 -> 360m from News!)
+  // B. GRAND VILLAGE THEATER (X = -194, Z = -120)
   (function buildMovieTheater() {
     var bx = -194, bz = -120, gy = getSurfaceHeight(bx, bz);
     var g = new THREE.Group();
@@ -646,7 +649,7 @@
     addSoundRing100m(-166, -120, 0xfbbf24);
   })();
 
-  // C. MEDIA BUILDING 2: KANNADA LIVE NEWS STUDIO (X = +194, Z = -120 -> 360m from Theater!)
+  // C. KANNADA LIVE NEWS STUDIO (X = +194, Z = -120)
   (function buildKannadaNewsBuilding() {
     var bx = 194, bz = -120, gy = getSurfaceHeight(bx, bz);
     var g = new THREE.Group();
@@ -666,7 +669,7 @@
     addSoundRing100m(166, -120, 0xef4444);
   })();
 
-  // D. MEDIA BUILDING 3: VILLAGE REELS & SHORTS PAVILION (X = 0, Z = +206 -> > 330m from Theater & News!)
+  // D. VILLAGE REELS & SHORTS PAVILION (X = 0, Z = +206)
   (function buildReelsPavilion() {
     var bx = 0, bz = 206, gy = getSurfaceHeight(bx, bz);
     var g = new THREE.Group();
@@ -697,7 +700,6 @@
     var roof = new THREE.Mesh(new THREE.BoxGeometry(23.5, 0.6, 17.5), roofMat);
     roof.position.y = 8.8; g.add(roof);
 
-    // Flag Pole & Tricolor Flag
     var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 11, 8), graniteMat);
     pole.position.set(13, 5.5, 6); g.add(pole);
     var saffron = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.45, 0.08), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
@@ -742,7 +744,7 @@
     scene.add(g);
   })();
 
-  // H. MALGUDI & AMRUT TULYA TEA SHOP (X = +24, Z = -24 -> Interactive Drink Tea!)
+  // H. AMRUT TULYA TEA SHOP (X = +24, Z = -24)
   (function buildVillageTeaShop() {
     var tx = 24, tz = -24, gy = getSurfaceHeight(tx, tz);
     var g = new THREE.Group();
@@ -760,25 +762,22 @@
     teashopSpots.push({ x: tx - 4.5, z: tz, name: "Amrut Tulya Tea Shop" });
   })();
 
-  // I. ANCIENT VILLAGE TEMPLE WITH GOPURAM TOWER & BELL (X = -95, Z = 28)
+  // I. SRI GRAMA DEVASTHANA TEMPLE (X = -95, Z = 28)
   (function buildVillageTemple() {
     var tx = -95, tz = 28, gy = getSurfaceHeight(tx, tz);
     var g = new THREE.Group();
     g.position.set(tx, gy, tz);
 
-    // Sanctum Hall
     var hall = new THREE.Mesh(new THREE.BoxGeometry(16, 6.5, 16), stoneMat);
     hall.position.y = 3.25; g.add(hall);
     addCollider(tx, tz, 16, 16);
 
-    // Stepped Gopuram Shikara Tower
     for (var tier = 0; tier < 5; tier++) {
       var sz = 11 - tier * 1.9;
       var step = new THREE.Mesh(new THREE.BoxGeometry(sz, 1.8, sz), goldMat);
       step.position.y = 7.4 + tier * 1.7;
       g.add(step);
     }
-    // Deepastambha Lamp Pillar
     var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 8.5, 10), stoneMat);
     pillar.position.set(0, 4.25, 12); g.add(pillar);
 
@@ -794,13 +793,11 @@
     var g = new THREE.Group();
     g.position.set(px, gy, pz);
 
-    // Circular Fountain
     var basin = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.0, 0.9, 24), stoneMat);
     basin.position.y = 0.45; g.add(basin);
     var water = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.1, 0.95, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
     water.position.y = 0.48; g.add(water);
 
-    // Animated Swing Frame
     var frameTop = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.25, 0.25), timberMat);
     frameTop.position.set(10, 4.2, 0); g.add(frameTop);
     [-2.0, 2.0].forEach(function(lx) {
@@ -841,14 +838,12 @@
     var g = new THREE.Group();
     g.position.set(wx, gy, wz);
 
-    // Wave Pool Water Surface (Swimmable!)
     var poolWater = new THREE.Mesh(
       new THREE.BoxGeometry(31, 0.2, 25),
       new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.15, transparent: true, opacity: 0.85 })
     );
     poolWater.position.set(0, -0.7, 0); g.add(poolWater);
 
-    // Twisting Water Slide
     var curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-8, 14, -12),
       new THREE.Vector3(-12, 9, -6),
@@ -857,7 +852,6 @@
     ]);
     g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 32, 0.85, 8, false), new THREE.MeshStandardMaterial({ color: 0x38bdf8 })));
 
-    // Giant Rotating Ferris Wheel
     ferrisWheelGroup = new THREE.Group();
     ferrisWheelGroup.position.set(10, 15, -14);
     ferrisWheelGroup.add(new THREE.Mesh(new THREE.TorusGeometry(11, 0.28, 8, 28), graniteMat));
@@ -899,13 +893,12 @@
     scene.add(tg);
   }
 
-  // Roaming Village Animals (Cows, Horses, Deer, Elephants)
   var roamingAnimals = [];
   var animalMats = [
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc }), // Cow
-    new THREE.MeshStandardMaterial({ color: 0x5c3317 }), // Horse
-    new THREE.MeshStandardMaterial({ color: 0x8c582e }), // Deer
-    new THREE.MeshStandardMaterial({ color: 0x575b61 })  // Elephant
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc }),
+    new THREE.MeshStandardMaterial({ color: 0x5c3317 }),
+    new THREE.MeshStandardMaterial({ color: 0x8c582e }),
+    new THREE.MeshStandardMaterial({ color: 0x575b61 })
   ];
   for (var ai = 0; ai < 24; ai++) {
     var ax = -260 + (ai % 8) * 75;
@@ -923,7 +916,6 @@
     roamingAnimals.push({ mesh: ag, speed: 1.1, phase: ai * 1.3 });
   }
 
-  // 45 Flapping Birds Across the Sky
   var birds = [], birdWingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
   for (var b = 0; b < 45; b++) {
     var bg = new THREE.Group();
@@ -933,14 +925,7 @@
     birds.push({ group: bg, lw: lw, rw: rw, cx: ((b % 9) - 4) * 85, cz: (Math.floor(b / 9) - 2) * 95, alt: 22 + (b % 5) * 4, phase: b });
   }
 
-  // 8-Seater Family Vehicles (Drive + Family Passenger Seat Feature)
   var tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b }), carGlassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, transparent: true, opacity: 0.6 });
-  var FAMILY_SEAT_OFFSETS = [
-    { x: -0.48, y: 0.72, z: -0.55 }, { x: 0.48, y: 0.72, z: -0.55 },
-    { x: -0.48, y: 0.72, z: 0.35 },  { x: 0.48, y: 0.72, z: 0.35 },
-    { x: -0.48, y: 0.72, z: 1.25 },  { x: 0.48, y: 0.72, z: 1.25 },
-    { x: 0.0,   y: 0.72, z: 0.35 },  { x: 0.0,  y: 0.72, z: 1.25 }
-  ];
   var vehicles = [];
   [
     { name: "8-Seater Family SUV", color: 0x1e3a8a, x: -3.5, z: 54 },
@@ -963,10 +948,9 @@
     var y = getSurfaceHeight(sp.x, sp.z);
     root.position.set(sp.x, y, sp.z);
     scene.add(root);
-    vehicles.push({ name: sp.name, mesh: root, wheels: wheels, pos: new THREE.Vector3(sp.x, y, sp.z), yaw: 0, speed: 0, steerAngle: 0, driverId: null, targetPos: new THREE.Vector3(sp.x, y, sp.z), targetYaw: 0 });
+    vehicles.push({ name: sp.name, mesh: root, wheels: wheels, pos: new THREE.Vector3(sp.x, y, sp.z), yaw: 0, speed: 0, steerAngle: 0, driverId: null });
   });
 
-  // Strictly 5 Hidden Treasure Boxes Across the 1000m Village
   var fiveLowBudgetDeals = [
     { name: "USB Flexible LED Reading Light", price: "Rs. 99", store: "Flipkart Low-Budget Deal", url: "https://www.flipkart.com/search?q=usb+led+light+under+100" },
     { name: "Foldable Mobile Stand Holder", price: "Rs. 129", store: "Amazon.in Budget Pick", url: "https://www.amazon.in/s?k=mobile+stand+under+150" },
@@ -999,7 +983,7 @@
   ];
 
   // =========================================================================
-  // 8. 100m SURROUND SOUND & NEAR-JOYSTICK CONTROLS (PAUSE, SKIP, CHANGE, FULL)
+  // 8. 100m SURROUND SOUND & NEAR-JOYSTICK CONTROLS
   // =========================================================================
   var currentZone = "none";
   var joyMediaPad = document.getElementById("joystick-media-pad");
@@ -1013,7 +997,7 @@
   var fsActiveZone = null;
 
   function syncPauseLabel() {
-    if (currentZone === "none") return;
+    if (currentZone === "none" || !jmPauseBtn) return;
     jmPauseBtn.textContent = zoneState[currentZone].paused ? "Play" : "Pause";
   }
 
@@ -1027,7 +1011,7 @@
     });
 
     if (zoneName === "none") {
-      joyMediaPad.classList.remove("visible");
+      if (joyMediaPad) joyMediaPad.classList.remove("visible");
       return;
     }
 
@@ -1037,65 +1021,78 @@
       if (!activeSt.paused) sendYTCommand(activeSt.iframe, "playVideo");
     }
     syncPauseLabel();
-    joyMediaPad.classList.add("visible");
+    if (joyMediaPad) joyMediaPad.classList.add("visible");
   }
 
-  jmPauseBtn.addEventListener("click", function() {
-    if (currentZone === "none") return;
-    var st = zoneState[currentZone];
-    if (st.paused) { st.paused = false; sendYTCommand(st.iframe, "playVideo"); }
-    else { st.paused = true; sendYTCommand(st.iframe, "pauseVideo"); }
-    syncPauseLabel();
-  });
-
-  jmSkipBtn.addEventListener("click", function() {
-    if (currentZone === "none") return;
-    var st = zoneState[currentZone];
-    st.elapsed += 10;
-    sendYTCommand(st.iframe, "seekTo", [st.elapsed, true]);
-  });
-
-  jmChangeBtn.addEventListener("click", function() {
-    if (currentZone === "none") return;
-    loadYouTubeTrack(currentZone, zoneState[currentZone].idx + 1, true);
-    syncPauseLabel();
-    showToast("Playing: " + playlists[currentZone][zoneState[currentZone].idx].title);
-  });
-
-  jmFullBtn.addEventListener("click", function() {
-    if (currentZone === "none") return;
-    fsActiveZone = currentZone;
-    var st = zoneState[fsActiveZone];
-    document.getElementById("fs-title").textContent = playlists[fsActiveZone][st.idx].title;
-    if (st.domEl) {
-      st.domEl.style.transform = "none";
-      st.domEl.style.position = "relative";
-      st.domEl.style.width = "100%";
-      st.domEl.style.height = "100%";
-      fsSlot.appendChild(st.domEl);
-    }
-    fsOverlay.classList.add("open");
-  });
-
-  document.getElementById("fs-change-btn").addEventListener("click", function() {
-    if (!fsActiveZone) return;
-    loadYouTubeTrack(fsActiveZone, zoneState[fsActiveZone].idx + 1, true);
-    document.getElementById("fs-title").textContent = playlists[fsActiveZone][zoneState[fsActiveZone].idx].title;
-  });
-
-  document.getElementById("exit-fs-btn").addEventListener("click", function() {
-    fsOverlay.classList.remove("open");
-    if (fsActiveZone && cssRenderer) {
+  if (jmPauseBtn) {
+    jmPauseBtn.addEventListener("click", function() {
+      if (currentZone === "none") return;
+      var st = zoneState[currentZone];
+      if (st.paused) { st.paused = false; sendYTCommand(st.iframe, "playVideo"); }
+      else { st.paused = true; sendYTCommand(st.iframe, "pauseVideo"); }
+      syncPauseLabel();
+    });
+  }
+  if (jmSkipBtn) {
+    jmSkipBtn.addEventListener("click", function() {
+      if (currentZone === "none") return;
+      var st = zoneState[currentZone];
+      st.elapsed += 10;
+      sendYTCommand(st.iframe, "seekTo", [st.elapsed, true]);
+    });
+  }
+  if (jmChangeBtn) {
+    jmChangeBtn.addEventListener("click", function() {
+      if (currentZone === "none") return;
+      loadYouTubeTrack(currentZone, zoneState[currentZone].idx + 1, true);
+      syncPauseLabel();
+      showToast("Playing: " + playlists[currentZone][zoneState[currentZone].idx].title);
+    });
+  }
+  if (jmFullBtn) {
+    jmFullBtn.addEventListener("click", function() {
+      if (currentZone === "none") return;
+      fsActiveZone = currentZone;
       var st = zoneState[fsActiveZone];
-      if (st.domEl) {
-        st.domEl.style.position = "absolute";
-        st.domEl.style.width = (fsActiveZone === "reels" ? 360 : 640) + "px";
-        st.domEl.style.height = (fsActiveZone === "reels" ? 580 : 360) + "px";
-        cssRenderer.domElement.firstChild.appendChild(st.domEl);
+      var fsTitleEl = document.getElementById("fs-title");
+      if (fsTitleEl) fsTitleEl.textContent = playlists[fsActiveZone][st.idx].title;
+      if (st.domEl && fsSlot) {
+        st.domEl.style.transform = "none";
+        st.domEl.style.position = "relative";
+        st.domEl.style.width = "100%";
+        st.domEl.style.height = "100%";
+        fsSlot.appendChild(st.domEl);
       }
-      fsActiveZone = null;
-    }
-  });
+      if (fsOverlay) fsOverlay.classList.add("open");
+    });
+  }
+
+  var fsChangeBtn = document.getElementById("fs-change-btn");
+  if (fsChangeBtn) {
+    fsChangeBtn.addEventListener("click", function() {
+      if (!fsActiveZone) return;
+      loadYouTubeTrack(fsActiveZone, zoneState[fsActiveZone].idx + 1, true);
+      var fsTitleEl = document.getElementById("fs-title");
+      if (fsTitleEl) fsTitleEl.textContent = playlists[fsActiveZone][zoneState[fsActiveZone].idx].title;
+    });
+  }
+
+  var exitFsBtn = document.getElementById("exit-fs-btn");
+  if (exitFsBtn) {
+    exitFsBtn.addEventListener("click", function() {
+      if (fsOverlay) fsOverlay.classList.remove("open");
+      if (fsActiveZone && cssRenderer) {
+        var st = zoneState[fsActiveZone];
+        if (st.domEl) {
+          st.domEl.style.position = "absolute";
+          st.domEl.style.width = (fsActiveZone === "reels" ? 360 : 640) + "px";
+          st.domEl.style.height = (fsActiveZone === "reels" ? 580 : 360) + "px";
+          cssRenderer.domElement.firstChild.appendChild(st.domEl);
+        }
+        fsActiveZone = null;
+      }
+    });
+  }
 
   var productModal = document.getElementById("product-modal");
   var productModalTitle = document.getElementById("product-modal-title");
@@ -1105,15 +1102,17 @@
   function openSingleHiddenBoxDeal(boxObj) {
     boxObj.cooldown = 30.0; boxObj.group.visible = false;
     var d = boxObj.deal;
-    productModalTitle.textContent = "Hidden Box Opened! (Low-Budget Deal)";
-    productModalList.innerHTML = "<div class='shop-item'><div><div class='shop-item-name'>" + d.name + "</div>" +
-      "<div class='shop-item-price'>" + d.price + "</div><div class='shop-item-store'>" + d.store + "</div></div>" +
-      "<a class='buy-now-btn' href='" + d.url + "' rel='noopener noreferrer' target='_blank'>Buy Now</a></div>";
-    productModal.classList.add("open");
+    if (productModalTitle) productModalTitle.textContent = "Hidden Box Opened! (Low-Budget Deal)";
+    if (productModalList) {
+      productModalList.innerHTML = "<div class='shop-item'><div><div class='shop-item-name'>" + d.name + "</div>" +
+        "<div class='shop-item-price'>" + d.price + "</div><div class='shop-item-store'>" + d.store + "</div></div>" +
+        "<a class='buy-now-btn' href='" + d.url + "' rel='noopener noreferrer' target='_blank'>Buy Now</a></div>";
+    }
+    if (productModal) productModal.classList.add("open");
   }
 
   function openShoppingStoreModal() {
-    productModalTitle.textContent = "Village SuperMart (All Products)";
+    if (productModalTitle) productModalTitle.textContent = "Village SuperMart (All Products)";
     var html = "";
     for (var i = 0; i < shopFullCatalog.length; i++) {
       var p = shopFullCatalog[i];
@@ -1121,15 +1120,16 @@
         "<div class='shop-item-price'>" + p.price + "</div><div class='shop-item-store'>" + p.store + "</div></div>" +
         "<a class='buy-now-btn' href='" + p.url + "' rel='noopener noreferrer' target='_blank'>Real Buy</a></div>";
     }
-    productModalList.innerHTML = html;
-    productModal.classList.add("open");
+    if (productModalList) productModalList.innerHTML = html;
+    if (productModal) productModal.classList.add("open");
   }
-  document.getElementById("close-product-modal").addEventListener("click", function() { productModal.classList.remove("open"); });
+  var closeProdBtn = document.getElementById("close-product-modal");
+  if (closeProdBtn) closeProdBtn.addEventListener("click", function() { if (productModal) productModal.classList.remove("open"); });
 
   // =========================================================================
-  // 9. MULTIPLAYER + IN-MAP FOLLOWER DETECTION SYMBOL ABOVE HEADS
+  // 9. MULTIPLAYER + IN-MAP FOLLOWER DETECTION SYMBOL + INSTANT START
   // =========================================================================
-  var playMode = "single"; // "single" | "friends"
+  var playMode = "single";
   var familyRoomCode = "FAMILY101";
   var TOPIC_PREFIX = "", PLAYER_TOPIC = "", EVENT_TOPIC = "";
   var mqttClient = null, myPeer = null, outgoingAudioStream = null, isMicMuted = false;
@@ -1142,22 +1142,15 @@
     ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
     ctx.beginPath(); ctx.roundRect(24, 14, 464, 118, 44); ctx.fill();
 
-    var borderCol = "#38bdf8";
-    var tagText = "+ NOT FOLLOWING";
-    var tagCol = "#94a3b8";
-    if (followState === "MUTUAL") {
-      borderCol = "#22c55e"; tagText = "⇄ MUTUAL FOLLOWER"; tagCol = "#4ade80";
-    } else if (followState === "FOLLOWING") {
-      borderCol = "#f59e0b"; tagText = "★ FOLLOWING"; tagCol = "#fbbf24";
-    } else if (followState === "FOLLOWER") {
-      borderCol = "#ec4899"; tagText = "♥ FOLLOWS YOU"; tagCol = "#f472b6";
-    }
+    var borderCol = "#38bdf8", tagText = "+ NOT FOLLOWING", tagCol = "#94a3b8";
+    if (followState === "MUTUAL") { borderCol = "#22c55e"; tagText = "⇄ MUTUAL FOLLOWER"; tagCol = "#4ade80"; }
+    else if (followState === "FOLLOWING") { borderCol = "#f59e0b"; tagText = "★ FOLLOWING"; tagCol = "#fbbf24"; }
+    else if (followState === "FOLLOWER") { borderCol = "#ec4899"; tagText = "♥ FOLLOWS YOU"; tagCol = "#f472b6"; }
 
     ctx.strokeStyle = borderCol; ctx.lineWidth = 6; ctx.stroke();
     ctx.fillStyle = "#ffffff"; ctx.font = "bold 38px Arial, sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(name, 256, 54);
-
     ctx.fillStyle = tagCol; ctx.font = "bold 24px Arial, sans-serif";
     ctx.fillText(tagText, 256, 98);
 
@@ -1169,9 +1162,8 @@
 
   function updatePlayerHeadBadge(rp, pid) {
     if (!rp || !rp.mesh) return;
-    var newState = getFollowStatus(pid);
     if (rp.badge) rp.mesh.remove(rp.badge);
-    rp.badge = createPlayerBadgeSprite(rp.name, newState);
+    rp.badge = createPlayerBadgeSprite(rp.name, getFollowStatus(pid));
     rp.mesh.add(rp.badge);
   }
 
@@ -1205,14 +1197,17 @@
     playerPos.set(tx, getSurfaceHeight(tx, tz) + 1.72, tz);
     camYaw = Math.atan2(tx - pos.x, tz - pos.z);
     camPitch = -0.04;
-    friendsDrawer.classList.remove("open");
+    if (friendsDrawer) friendsDrawer.classList.remove("open");
     publishMyState();
     showToast("Moved 3m near " + rp.name + "!");
   }
 
   function renderFriendsDrawer() {
     var listEl = document.getElementById("friends-list-container");
-    document.getElementById("drawer-room-title").textContent = "Village Players (" + familyRoomCode + ")";
+    var titleEl = document.getElementById("drawer-room-title");
+    if (titleEl) titleEl.textContent = "Village Players (" + familyRoomCode + ")";
+    if (!listEl) return;
+
     var pids = Object.keys(remotePlayers);
     var html = "<div class='friend-row'><div><div class='friend-name'>" + socialStore.name + " (You)</div><div class='friend-dist'>Followers: " + socialStore.followers.length + " • Following: " + socialStore.following.length + "</div></div></div>";
     if (pids.length === 0) {
@@ -1243,8 +1238,10 @@
     });
   }
 
-  document.getElementById("friends-toggle-btn").addEventListener("click", function() { renderFriendsDrawer(); friendsDrawer.classList.toggle("open"); });
-  document.getElementById("close-friends-btn").addEventListener("click", function() { friendsDrawer.classList.remove("open"); });
+  var friendsToggleBtn = document.getElementById("friends-toggle-btn");
+  if (friendsToggleBtn) friendsToggleBtn.addEventListener("click", function() { renderFriendsDrawer(); if (friendsDrawer) friendsDrawer.classList.toggle("open"); });
+  var closeFriendsBtn = document.getElementById("close-friends-btn");
+  if (closeFriendsBtn) closeFriendsBtn.addEventListener("click", function() { if (friendsDrawer) friendsDrawer.classList.remove("open"); });
 
   function removeRemotePlayer(pid) {
     var rp = remotePlayers[pid]; if (!rp) return;
@@ -1263,101 +1260,108 @@
   }
 
   function initMultiplayerAndVoice() {
-    TOPIC_PREFIX = "animalsbazar/village1000/v1/" + familyRoomCode + "/";
+    TOPIC_PREFIX = "animalsbazar/village1000/v3/" + familyRoomCode + "/";
     PLAYER_TOPIC = TOPIC_PREFIX + "players/" + myId;
     EVENT_TOPIC = TOPIC_PREFIX + "events";
 
     if (typeof Peer !== "undefined") {
-      myPeer = new Peer("v1000_" + familyRoomCode + "_" + myId, {
-        config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" }] }
-      });
-      myPeer.on("call", function(call) {
-        var cPid = call.peer.replace("v1000_" + familyRoomCode + "_", "");
-        activeCalls[cPid] = call; call.answer(outgoingAudioStream || undefined);
-        call.on("stream", function(s) { attachVoiceStream(cPid, s); });
-      });
+      try {
+        myPeer = new Peer("v1000_" + familyRoomCode + "_" + myId, {
+          config: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" }] }
+        });
+        myPeer.on("call", function(call) {
+          var cPid = call.peer.replace("v1000_" + familyRoomCode + "_", "");
+          activeCalls[cPid] = call; call.answer(outgoingAudioStream || undefined);
+          call.on("stream", function(s) { attachVoiceStream(cPid, s); });
+        });
+      } catch (e) {}
     }
 
     if (typeof mqtt !== "undefined") {
-      mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-        clientId: "v1000_" + myId, clean: true, keepalive: 15,
-        will: { topic: PLAYER_TOPIC, payload: JSON.stringify({ offline: true }), qos: 0, retain: false }
-      });
-      mqttClient.on("connect", function() {
-        mqttClient.subscribe(TOPIC_PREFIX + "players/+");
-        mqttClient.subscribe(EVENT_TOPIC);
-        publishMyState();
-        mqttClient.publish(EVENT_TOPIC, JSON.stringify({ type: "hello", from: myId }));
-      });
-      mqttClient.on("message", function(topic, buf) {
-        var data; try { data = JSON.parse(buf.toString()); } catch (e) { return; }
-        if (topic === EVENT_TOPIC) {
-          if (data.type === "hello" && data.from !== myId) publishMyState();
-          else if (data.type === "follow" && data.target === myId) {
-            if (socialStore.followers.indexOf(data.from) === -1) {
-              socialStore.followers.push(data.from);
-              saveSocialState();
-              refreshDashboardSocialUI();
-              if (remotePlayers[data.from]) updatePlayerHeadBadge(remotePlayers[data.from], data.from);
-              showToast((data.fromName || "Someone") + " started following you!");
+      try {
+        mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+          clientId: "v1000_" + myId, clean: true, keepalive: 15,
+          will: { topic: PLAYER_TOPIC, payload: JSON.stringify({ offline: true }), qos: 0, retain: false }
+        });
+        mqttClient.on("connect", function() {
+          mqttClient.subscribe(TOPIC_PREFIX + "players/+");
+          mqttClient.subscribe(EVENT_TOPIC);
+          publishMyState();
+          mqttClient.publish(EVENT_TOPIC, JSON.stringify({ type: "hello", from: myId }));
+        });
+        mqttClient.on("message", function(topic, buf) {
+          var data; try { data = JSON.parse(buf.toString()); } catch (e) { return; }
+          if (topic === EVENT_TOPIC) {
+            if (data.type === "hello" && data.from !== myId) publishMyState();
+            else if (data.type === "follow" && data.target === myId) {
+              if (socialStore.followers.indexOf(data.from) === -1) {
+                socialStore.followers.push(data.from);
+                saveSocialState();
+                refreshDashboardSocialUI();
+                if (remotePlayers[data.from]) updatePlayerHeadBadge(remotePlayers[data.from], data.from);
+                showToast((data.fromName || "Someone") + " started following you!");
+              }
             }
+            return;
           }
-          return;
-        }
-        var pid = topic.replace(TOPIC_PREFIX + "players/", "");
-        if (!pid || pid === myId) return;
-        if (data.offline) { removeRemotePlayer(pid); return; }
+          var pid = topic.replace(TOPIC_PREFIX + "players/", "");
+          if (!pid || pid === myId) return;
+          if (data.offline) { removeRemotePlayer(pid); return; }
 
-        var rp = remotePlayers[pid];
-        if (!rp) {
-          var built = buildFriendAvatar(pid, data.name || "Friend", 0x2563eb);
-          built.mesh.position.set(data.x, data.y, data.z);
-          rp = { name: data.name || "Friend", mesh: built.mesh, badge: built.badge, targetPos: new THREE.Vector3(data.x, data.y, data.z), targetYaw: data.yaw || 0, inCarIdx: -1, seatIdx: -1, audioEl: null, lastSeen: Date.now() };
-          remotePlayers[pid] = rp; updateOnlineBadge();
-          showToast(rp.name + " entered the village!");
-        }
-        rp.targetPos.set(data.x, data.y, data.z); rp.targetYaw = data.yaw || 0;
-        rp.inCarIdx = typeof data.carIdx === "number" ? data.carIdx : -1;
-        rp.seatIdx = typeof data.seatIdx === "number" ? data.seatIdx : -1;
-        rp.lastSeen = Date.now();
+          var rp = remotePlayers[pid];
+          if (!rp) {
+            var built = buildFriendAvatar(pid, data.name || "Friend", 0x2563eb);
+            built.mesh.position.set(data.x, data.y, data.z);
+            rp = { name: data.name || "Friend", mesh: built.mesh, badge: built.badge, targetPos: new THREE.Vector3(data.x, data.y, data.z), targetYaw: data.yaw || 0, audioEl: null, lastSeen: Date.now() };
+            remotePlayers[pid] = rp; updateOnlineBadge();
+            showToast(rp.name + " entered the village!");
+          }
+          rp.targetPos.set(data.x, data.y, data.z); rp.targetYaw = data.yaw || 0;
+          rp.lastSeen = Date.now();
 
-        if (myPeer && !myPeer.destroyed && outgoingAudioStream && !activeCalls[pid] && myId > pid) {
-          try {
-            var call = myPeer.call("v1000_" + familyRoomCode + "_" + pid, outgoingAudioStream);
-            if (call) { activeCalls[pid] = call; call.on("stream", function(s) { attachVoiceStream(pid, s); }); }
-          } catch (e) {}
-        }
-      });
+          if (myPeer && !myPeer.destroyed && outgoingAudioStream && !activeCalls[pid] && myId > pid) {
+            try {
+              var call = myPeer.call("v1000_" + familyRoomCode + "_" + pid, outgoingAudioStream);
+              if (call) { activeCalls[pid] = call; call.on("stream", function(s) { attachVoiceStream(pid, s); }); }
+            } catch (e) {}
+          }
+        });
+      } catch (e) {}
     }
   }
 
   function publishMyState() {
     if (playMode !== "friends" || !mqttClient || !mqttClient.connected) return;
-    var carIdx = activeVehicle ? vehicles.indexOf(activeVehicle) : -1;
     mqttClient.publish(PLAYER_TOPIC, JSON.stringify({
       name: socialStore.name,
       x: Number(playerPos.x.toFixed(2)),
       y: Number(getSurfaceHeight(playerPos.x, playerPos.z).toFixed(2)),
       z: Number(playerPos.z.toFixed(2)),
-      yaw: Number((camYaw + Math.PI).toFixed(2)),
-      carIdx: carIdx,
-      seatIdx: mySeatIndex
+      yaw: Number((camYaw + Math.PI).toFixed(2))
     }));
   }
 
-  // Launch Game Helper (Play Single vs Play With Friends)
   function startVillageGame(mode) {
     requestMobileLandscape();
     playMode = mode;
-    var rn = (document.getElementById("player-name-input").value || "").trim();
-    var rc = (document.getElementById("family-code-input").value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase();
+    var nameInput = document.getElementById("player-name-input");
+    var codeInput = document.getElementById("family-code-input");
+    var rn = nameInput ? (nameInput.value || "").trim() : "";
+    var rc = codeInput ? (codeInput.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").toUpperCase() : "";
     if (rn) { socialStore.name = rn; saveSocialState(); }
     familyRoomCode = rc || "FAMILY101";
 
-    document.getElementById("join-overlay").classList.add("hidden");
-    document.getElementById("radar-wrap").style.display = "block";
-    document.getElementById("zone-status").style.display = "block";
-    document.getElementById("top-right-hud").style.display = "flex";
+    var overlay = document.getElementById("join-overlay");
+    if (overlay) {
+      overlay.classList.add("hidden");
+      overlay.style.display = "none";
+    }
+    var radarWrap = document.getElementById("radar-wrap");
+    if (radarWrap) radarWrap.style.display = "block";
+    var zoneStat = document.getElementById("zone-status");
+    if (zoneStat) zoneStat.style.display = "block";
+    var topHud = document.getElementById("top-right-hud");
+    if (topHud) topHud.style.display = "flex";
     updateOnlineBadge();
 
     ["theater", "news", "reels"].forEach(function(z) {
@@ -1365,35 +1369,45 @@
       if (st.iframe) sendYTCommand(st.iframe, "playVideo");
     });
 
+    var micBtn = document.getElementById("mic-btn");
     if (mode === "friends") {
-      document.getElementById("mic-btn").style.display = "flex";
+      if (micBtn) micBtn.style.display = "flex";
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-          .then(function(stream) { outgoingAudioStream = stream; document.getElementById("mic-btn").classList.add("active"); initMultiplayerAndVoice(); })
-          .catch(function() { document.getElementById("mic-text").textContent = "Listen Only"; initMultiplayerAndVoice(); });
+          .then(function(stream) { outgoingAudioStream = stream; if (micBtn) micBtn.classList.add("active"); initMultiplayerAndVoice(); })
+          .catch(function() { var mt = document.getElementById("mic-text"); if (mt) mt.textContent = "Listen Only"; initMultiplayerAndVoice(); });
       } else { initMultiplayerAndVoice(); }
     } else {
-      document.getElementById("mic-btn").style.display = "none";
-      showToast("Welcome to Namma Grama 1000m Village (Single Mode)!");
+      if (micBtn) micBtn.style.display = "none";
+      showToast("Welcome to Namma Grama 1000m Village!");
     }
   }
 
-  document.getElementById("play-single-btn").addEventListener("click", function() { startVillageGame("single"); });
-  document.getElementById("play-friends-btn").addEventListener("click", function() { startVillageGame("friends"); });
+  var playSingleBtn = document.getElementById("play-single-btn");
+  var playFriendsBtn = document.getElementById("play-friends-btn");
+  if (playSingleBtn) playSingleBtn.addEventListener("click", function() { startVillageGame("single"); });
+  if (playFriendsBtn) playFriendsBtn.addEventListener("click", function() { startVillageGame("friends"); });
 
-  document.getElementById("invite-btn").addEventListener("click", function() {
-    var shareUrl = window.location.origin + window.location.pathname + "?family=" + encodeURIComponent(familyRoomCode);
-    if (navigator.share) navigator.share({ title: "Join 1000m Namma Grama 3D", text: "Join live in 3D! Room: " + familyRoomCode, url: shareUrl }).catch(function() {});
-    else if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).then(function() { showToast("Invite Link Copied!"); });
-  });
+  var inviteBtn = document.getElementById("invite-btn");
+  if (inviteBtn) {
+    inviteBtn.addEventListener("click", function() {
+      var shareUrl = window.location.origin + window.location.pathname + "?family=" + encodeURIComponent(familyRoomCode);
+      if (navigator.share) navigator.share({ title: "Join 1000m Namma Grama 3D", text: "Join live in 3D! Room: " + familyRoomCode, url: shareUrl }).catch(function() {});
+      else if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).then(function() { showToast("Invite Link Copied!"); });
+    });
+  }
 
-  document.getElementById("mic-btn").addEventListener("click", function() {
-    if (!outgoingAudioStream) return;
-    isMicMuted = !isMicMuted;
-    outgoingAudioStream.getAudioTracks().forEach(function(tr) { tr.enabled = !isMicMuted; });
-    document.getElementById("mic-btn").classList.toggle("active", !isMicMuted);
-    document.getElementById("mic-text").textContent = isMicMuted ? "Mic Off" : "Mic On";
-  });
+  var micBtnEl = document.getElementById("mic-btn");
+  if (micBtnEl) {
+    micBtnEl.addEventListener("click", function() {
+      if (!outgoingAudioStream) return;
+      isMicMuted = !isMicMuted;
+      outgoingAudioStream.getAudioTracks().forEach(function(tr) { tr.enabled = !isMicMuted; });
+      micBtnEl.classList.toggle("active", !isMicMuted);
+      var mt = document.getElementById("mic-text");
+      if (mt) mt.textContent = isMicMuted ? "Mic Off" : "Mic On";
+    });
+  }
 
   // =========================================================================
   // 10. UNRESTRICTED MOVEMENT, SWIMMING, FAMILY CAR DRIVING & 60FPS LOOP
@@ -1407,15 +1421,21 @@
 
   var joyZone = document.getElementById("joystick-zone"), joyKnob = document.getElementById("joystick-knob"), maxRadius = 38;
   function updateJoystick(cx, cy) {
+    if (!joyZone || !joyKnob) return;
     var rect = joyZone.getBoundingClientRect(), dx = cx - (rect.left + rect.width * 0.5), dy = cy - (rect.top + rect.height * 0.5);
     var dist = Math.sqrt(dx * dx + dy * dy);
     if (dist > maxRadius) { dx = (dx / dist) * maxRadius; dy = (dy / dist) * maxRadius; }
     joyKnob.style.transform = "translate(" + dx + "px, " + dy + "px)";
     joyVec.x = dx / maxRadius; joyVec.y = dy / maxRadius;
   }
-  function resetJoystick() { joyKnob.style.transform = "translate(0px, 0px)"; joyVec.x = 0; joyVec.y = 0; joyTouchId = null; }
+  function resetJoystick() {
+    if (joyKnob) joyKnob.style.transform = "translate(0px, 0px)";
+    joyVec.x = 0; joyVec.y = 0; joyTouchId = null;
+  }
 
-  joyZone.addEventListener("touchstart", function(e) { e.preventDefault(); e.stopPropagation(); joyTouchId = e.changedTouches[0].identifier; updateJoystick(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: false });
+  if (joyZone) {
+    joyZone.addEventListener("touchstart", function(e) { e.preventDefault(); e.stopPropagation(); joyTouchId = e.changedTouches[0].identifier; updateJoystick(e.changedTouches[0].clientX, e.changedTouches[0].clientY); }, { passive: false });
+  }
   webglHost.addEventListener("touchstart", function(e) {
     for (var i = 0; i < e.changedTouches.length; i++) {
       var t = e.changedTouches[i];
@@ -1441,7 +1461,7 @@
   }, { passive: true });
 
   var isMouseJoy = false;
-  joyZone.addEventListener("mousedown", function(e) { e.stopPropagation(); isMouseJoy = true; updateJoystick(e.clientX, e.clientY); });
+  if (joyZone) joyZone.addEventListener("mousedown", function(e) { e.stopPropagation(); isMouseJoy = true; updateJoystick(e.clientX, e.clientY); });
   webglHost.addEventListener("mousedown", function(e) { isMouseLooking = true; lastLook.x = e.clientX; lastLook.y = e.clientY; });
   window.addEventListener("mousemove", function(e) {
     if (isMouseJoy) updateJoystick(e.clientX, e.clientY);
@@ -1473,9 +1493,11 @@
     activeVehicle = veh; mySeatIndex = seatIdx;
     if (seatIdx === 0) veh.driverId = myId;
     camYaw = veh.yaw; camPitch = -0.14;
-    driveBtn.style.display = "none"; passengerBtn.style.display = "none"; exitCarBtn.style.display = "flex";
-    document.getElementById("foot-controls").style.display = "none";
-    document.getElementById("driving-controls").style.display = seatIdx === 0 ? "flex" : "none";
+    if (driveBtn) driveBtn.style.display = "none";
+    if (passengerBtn) passengerBtn.style.display = "none";
+    if (exitCarBtn) exitCarBtn.style.display = "flex";
+    var fc = document.getElementById("foot-controls"); if (fc) fc.style.display = "none";
+    var dc = document.getElementById("driving-controls"); if (dc) dc.style.display = seatIdx === 0 ? "flex" : "none";
     showToast(seatIdx === 0 ? "Driving " + veh.name : "Riding in Family Car!");
   }
 
@@ -1485,15 +1507,16 @@
     var ex = veh.pos.x - Math.cos(veh.yaw) * 2.6, ez = veh.pos.z + Math.sin(veh.yaw) * 2.6;
     playerPos.set(ex, Math.max(0.55, getSurfaceHeight(ex, ez) + 1.72), ez);
     activeVehicle = null; mySeatIndex = -1;
-    exitCarBtn.style.display = "none"; document.getElementById("driving-controls").style.display = "none";
-    document.getElementById("foot-controls").style.display = "flex";
+    if (exitCarBtn) exitCarBtn.style.display = "none";
+    var dc = document.getElementById("driving-controls"); if (dc) dc.style.display = "none";
+    var fc = document.getElementById("foot-controls"); if (fc) fc.style.display = "flex";
   }
 
-  driveBtn.addEventListener("click", function() { if (nearestVehicle) enterVehicleAs(nearestVehicle, 0); });
-  passengerBtn.addEventListener("click", function() { if (nearestVehicle) enterVehicleAs(nearestVehicle, 1); });
-  exitCarBtn.addEventListener("click", exitCurrentVehicle);
-  teaBtn.addEventListener("click", function() { showToast("Sipping Hot Masala Tea at Amrut Tulya Tea Shop!"); });
-  openBoxBtn.addEventListener("click", function() { if (nearestBox) openSingleHiddenBoxDeal(nearestBox); });
+  if (driveBtn) driveBtn.addEventListener("click", function() { if (nearestVehicle) enterVehicleAs(nearestVehicle, 0); });
+  if (passengerBtn) passengerBtn.addEventListener("click", function() { if (nearestVehicle) enterVehicleAs(nearestVehicle, 1); });
+  if (exitCarBtn) exitCarBtn.addEventListener("click", exitCurrentVehicle);
+  if (teaBtn) teaBtn.addEventListener("click", function() { showToast("Sipping Hot Masala Tea at Amrut Tulya Tea Shop!"); });
+  if (openBoxBtn) openBoxBtn.addEventListener("click", function() { if (nearestBox) openSingleHiddenBoxDeal(nearestBox); });
 
   function resolveCollisions(pos) {
     var r = 0.65;
@@ -1506,22 +1529,19 @@
     }
   }
 
-  var radarCanvas = document.getElementById("radar-canvas"), rCtx = radarCanvas.getContext("2d");
+  var radarCanvas = document.getElementById("radar-canvas"), rCtx = radarCanvas ? radarCanvas.getContext("2d") : null;
   function drawRadar() {
+    if (!rCtx) return;
     rCtx.fillStyle = "#1a2e05"; rCtx.fillRect(0, 0, 160, 160);
     rCtx.save(); rCtx.translate(80, 80); rCtx.rotate(camYaw);
     var sc = 0.45;
-    // River on Radar
     rCtx.fillStyle = "#0284c7"; rCtx.fillRect(-250, (-220 - playerPos.z) * sc - 5, 500, 10);
-    // Theater, News, Reels Dots
     rCtx.fillStyle = "#fbbf24"; rCtx.fillRect((-194 - playerPos.x) * sc - 4, (-120 - playerPos.z) * sc - 4, 8, 8);
     rCtx.fillStyle = "#ef4444"; rCtx.fillRect((194 - playerPos.x) * sc - 4, (-120 - playerPos.z) * sc - 4, 8, 8);
     rCtx.fillStyle = "#a855f7"; rCtx.fillRect((0 - playerPos.x) * sc - 4, (206 - playerPos.z) * sc - 4, 8, 8);
-    // 5 Hidden Boxes
     hiddenBoxes.forEach(function(hb) {
       if (hb.cooldown <= 0) { rCtx.fillStyle = "#facc15"; rCtx.fillRect((hb.x - playerPos.x) * sc - 2.5, (hb.z - playerPos.z) * sc - 2.5, 5, 5); }
     });
-    // Live Friends
     Object.keys(remotePlayers).forEach(function(pid) {
       var rp = remotePlayers[pid]; rCtx.fillStyle = "#38bdf8"; rCtx.beginPath(); rCtx.arc((rp.mesh.position.x - playerPos.x) * sc, (rp.mesh.position.z - playerPos.z) * sc, 4.5, 0, Math.PI * 2); rCtx.fill();
     });
@@ -1576,7 +1596,6 @@
       camera.position.lerp(new THREE.Vector3(cx, v.pos.y + 2.9 - camPitch * 3.4, cz), 0.16);
       camera.lookAt(v.pos.x, v.pos.y + 1.45, v.pos.z);
     } else {
-      // Unrestricted Movement Everywhere (Walking, Running & River/Pool Swimming!)
       var mf = -joyVec.y + (keys["w"] || keys["arrowup"] ? 1 : 0) - (keys["s"] || keys["arrowdown"] ? 1 : 0);
       var mr = joyVec.x + (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
       var len = Math.sqrt(mf * mf + mr * mr); if (len > 1) { mf /= len; mr /= len; }
@@ -1601,7 +1620,6 @@
       camera.position.copy(playerPos); camera.rotation.y = camYaw; camera.rotation.x = camPitch;
     }
 
-    // 100m Surround Sound Radius Check for Theater, Kannada News & Reels!
     var dTheater = Math.hypot(playerPos.x - zoneState.theater.center.x, playerPos.z - zoneState.theater.center.z);
     var dNews = Math.hypot(playerPos.x - zoneState.news.center.x, playerPos.z - zoneState.news.center.z);
     var dReels = Math.hypot(playerPos.x - zoneState.reels.center.x, playerPos.z - zoneState.reels.center.z);
@@ -1610,19 +1628,18 @@
     var activeMediaDist = 999;
     if (dTheater <= 100.0) {
       setActiveZone("theater"); activeMediaDist = dTheater;
-      zoneStatusEl.textContent = "Theater Surround Sound (" + Math.round(dTheater) + "m) — Controls Near Joystick";
+      if (zoneStatusEl) zoneStatusEl.textContent = "Theater Surround Sound (" + Math.round(dTheater) + "m) — Controls Near Joystick";
     } else if (dNews <= 100.0) {
       setActiveZone("news"); activeMediaDist = dNews;
-      zoneStatusEl.textContent = "Kannada Live News Sound (" + Math.round(dNews) + "m) — Controls Near Joystick";
+      if (zoneStatusEl) zoneStatusEl.textContent = "Kannada Live News Sound (" + Math.round(dNews) + "m) — Controls Near Joystick";
     } else if (dReels <= 100.0) {
       setActiveZone("reels"); activeMediaDist = dReels;
-      zoneStatusEl.textContent = "Village Reels Sound (" + Math.round(dReels) + "m) — Controls Near Joystick";
+      if (zoneStatusEl) zoneStatusEl.textContent = "Village Reels Sound (" + Math.round(dReels) + "m) — Controls Near Joystick";
     } else {
       setActiveZone("none");
-      zoneStatusEl.textContent = isSwimming ? "Swimming in Water! (Use Joystick to Swim)" : (dShop <= 12.0 ? "Inside Village SuperMart!" : "1000m Namma Grama — Walk, Swim, Drive & Explore!");
+      if (zoneStatusEl) zoneStatusEl.textContent = isSwimming ? "Swimming in Water! (Use Joystick to Swim)" : (dShop <= 12.0 ? "Inside Village SuperMart!" : "1000m Namma Grama — Walk, Swim, Drive & Explore!");
     }
 
-    // Smooth Surround Sound Volume Scaling Across 100m Radius
     if (currentZone !== "none" && activeMediaDist <= 100.0 && zoneState[currentZone].iframe) {
       var vol = Math.max(20, Math.min(100, Math.round(20 + (1.0 - activeMediaDist / 100.0) * 80)));
       sendYTCommand(zoneState[currentZone].iframe, "setVolume", [vol]);
@@ -1631,20 +1648,19 @@
     if (dShop <= 12.0) { if (!shopAutoOpened) { shopAutoOpened = true; openShoppingStoreModal(); } }
     else { shopAutoOpened = false; }
 
-    // Nearest Vehicle / Teashop / 5 Hidden Boxes
     nearestVehicle = null;
     if (!activeVehicle) {
       var minVD = 6.5;
       vehicles.forEach(function(c) { var d = Math.hypot(playerPos.x - c.pos.x, playerPos.z - c.pos.z); if (d < minVD) { minVD = d; nearestVehicle = c; } });
     }
-    driveBtn.style.display = nearestVehicle ? "flex" : "none";
-    passengerBtn.style.display = nearestVehicle ? "flex" : "none";
+    if (driveBtn) driveBtn.style.display = nearestVehicle ? "flex" : "none";
+    if (passengerBtn) passengerBtn.style.display = nearestVehicle ? "flex" : "none";
 
     nearestTeashop = null;
     if (!activeVehicle) {
       teashopSpots.forEach(function(ts) { if (Math.hypot(playerPos.x - ts.x, playerPos.z - ts.z) < 6.0) nearestTeashop = ts; });
     }
-    teaBtn.style.display = nearestTeashop ? "flex" : "none";
+    if (teaBtn) teaBtn.style.display = nearestTeashop ? "flex" : "none";
 
     nearestBox = null; var minBoxD = 3.8;
     for (var bi = 0; bi < hiddenBoxes.length; bi++) {
@@ -1654,7 +1670,7 @@
       var db = Math.hypot(playerPos.x - hb.x, playerPos.z - hb.z);
       if (db < minBoxD) { minBoxD = db; nearestBox = hb; }
     }
-    openBoxBtn.style.display = nearestBox ? "block" : "none";
+    if (openBoxBtn) openBoxBtn.style.display = nearestBox ? "block" : "none";
 
     for (var a = 0; a < roamingAnimals.length; a++) {
       var an = roamingAnimals[a];
