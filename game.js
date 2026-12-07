@@ -23,7 +23,7 @@
   }
 
   // =========================================================================
-  // 1. DUAL RENDERERS (WebGL 3D World + CSS3D Real 24x7 Building Screens)
+  // 1. DUAL RENDERERS (WebGL 3D World + CSS3D 24x7 Live Building Screens)
   // =========================================================================
   var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -33,6 +33,10 @@
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   webglHost.appendChild(renderer.domElement);
+
+  // Keep CSS3D hidden until first WebGL frame renders so no floating boxes flash on load
+  css3dHost.style.opacity = "0";
+  css3dHost.style.transition = "opacity 0.35s ease";
 
   var cssRenderer = null;
   if (typeof THREE.CSS3DRenderer !== "undefined") {
@@ -195,7 +199,7 @@
   })();
 
   // =========================================================================
-  // 3. NATURAL ARCHITECTURAL MATERIALS & SIGNBOARDS
+  // 3. NATURAL ARCHITECTURAL MATERIALS & FLAT WALL SIGNBOARDS
   // =========================================================================
   function buildWoodTex() {
     var c = document.createElement("canvas"); c.width = 256; c.height = 256;
@@ -255,7 +259,7 @@
   }
 
   // =========================================================================
-  // 4. 100%-EMBEDDABLE 24x7 YOUTUBE SCREENS + AUTO-FAILOVER ON ALL 3 BUILDINGS
+  // 4. 100%-EMBEDDABLE 24x7 YOUTUBE SCREENS ON ALL 3 BUILDINGS (NO BLACK BOX)
   // =========================================================================
   var playlists = {
     theater: [
@@ -265,16 +269,16 @@
       { title: "Movie 4: Spring Blender Cinema", id: "WhWc3b3KhnY" }
     ],
     news: [
-      { title: "Kannada & World Live News 24x7", id: "gCNeDWCI0vo" },
-      { title: "Live Global & India News Stream", id: "h3MuIUNCCzI" },
-      { title: "24x7 Breaking News & Updates", id: "pqabXBKLGRA" },
-      { title: "Earth Live Space News Feed", id: "xRPjKQtRXR8" }
+      { title: "Kannada & World News Broadcast 1", id: "EngW7tLk6R8" },
+      { title: "24x7 Earth & Nature Live Broadcast 2", id: "LXb3EKWsInQ" },
+      { title: "Global News & Documentary Feed 3", id: "eRsGyueVLvQ" },
+      { title: "Science & Tech News Feature 4", id: "R6MlUcmOul8" }
     ],
     reels: [
-      { title: "Nature & Adventure Short #1", id: "c0-hvjV2A5Y" },
-      { title: "Wildlife Comedy Short #2", id: "UXuJ8GJ1nul" },
-      { title: "Mountain Llamas Short #3", id: "SkVqJ1SGeL0" },
-      { title: "Forest Animation Reel #4", id: "aqz-KE-bpKQ" }
+      { title: "Llama Drama Comedy Short #1", id: "SkVqJ1SGeL0" },
+      { title: "Gran Dillama Nature Short #2", id: "UXuJ8GJ1nul" },
+      { title: "Forest Bunny Short #3", id: "c0-hvjV2A5Y" },
+      { title: "4K Wildlife & Waterfall Reel #4", id: "LXb3EKWsInQ" }
     ]
   };
 
@@ -302,6 +306,24 @@
     } catch (e) {}
   }
 
+  // Fetch Live Kannada/India Headlines for the News Building Ticker
+  var liveNewsTickerText = "● KANNADA LIVE NEWS 24x7 — ಕರ್ನಾಟಕದ ತಾಜಾ ಸುದ್ದಿಗಳು • ಬೆಂಗಳೂರು ಹಾಗೂ ರಾಜ್ಯದ ನೇರ ವರದಿ • ಹತ್ತಿರ ಬಂದು ಧ್ವನಿ ಕೇಳಿ";
+  fetch("https://api.rss2json.com/v1/api.json?rss_url=https://timesofindia.indiatimes.com/rssfeedstopstories.cms")
+    .then(function(r) { return r.json(); })
+    .then(function(d) {
+      if (d && d.items && d.items.length > 0) {
+        var titles = [];
+        for (var i = 0; i < Math.min(4, d.items.length); i++) {
+          if (d.items[i].title) titles.push(d.items[i].title);
+        }
+        if (titles.length > 0) {
+          liveNewsTickerText = "● KANNADA & INDIA LIVE NEWS: " + titles.join("  ★  ");
+          var tickerEl = document.getElementById("kannada-news-ticker-bar");
+          if (tickerEl) tickerEl.textContent = liveNewsTickerText;
+        }
+      }
+    }).catch(function() {});
+
   function create3DYouTubeScreen(zoneKey, px, py, pz, rotY, worldW, worldH, domW, domH) {
     var cutout = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), screenCutoutMat);
     cutout.position.set(px, py, pz);
@@ -313,22 +335,24 @@
     var wrapper = document.createElement("div");
     wrapper.style.width = domW + "px";
     wrapper.style.height = domH + "px";
-    wrapper.style.background = "#111827";
+    wrapper.style.background = "#1e293b";
     wrapper.style.overflow = "hidden";
     wrapper.style.pointerEvents = "auto";
     wrapper.style.display = "flex";
     wrapper.style.flexDirection = "column";
 
-    // Add Live Kannada News Ticker Header on the News Building Screen
     if (zoneKey === "news") {
       var banner = document.createElement("div");
+      banner.id = "kannada-news-ticker-bar";
       banner.style.background = "#dc2626";
       banner.style.color = "#ffffff";
       banner.style.fontWeight = "900";
-      banner.style.fontSize = "18px";
+      banner.style.fontSize = "16px";
       banner.style.padding = "6px 12px";
       banner.style.whiteSpace = "nowrap";
-      banner.textContent = "● KANNADA & WORLD LIVE NEWS 24x7 — ಕರ್ನಾಟಕದ ತಾಜಾ ಸುದ್ದಿಗಳು";
+      banner.style.overflow = "hidden";
+      banner.style.textOverflow = "ellipsis";
+      banner.textContent = liveNewsTickerText;
       wrapper.appendChild(banner);
     }
 
@@ -366,24 +390,8 @@
     }
   }
 
-  // Auto-failover if any YouTube stream ever restricts embedding
-  window.onYouTubeIframeAPIReady = function() {
-    if (typeof YT === "undefined" || !YT.Player) return;
-    ["theater", "news", "reels"].forEach(function(z) {
-      try {
-        new YT.Player("yt-iframe-" + z, {
-          events: {
-            onError: function() {
-              loadYouTubeTrack(z, zoneState[z].idx + 1, false);
-            }
-          }
-        });
-      } catch (e) {}
-    });
-  };
-
   // =========================================================================
-  // 5. FOUR NATURAL BUILDINGS IN THE 500m x 500m PLAZA
+  // 5. FOUR NATURAL BUILDINGS (SIGNBOARDS FLAT AGAINST WALLS — ZERO CLIPPING)
   // =========================================================================
 
   // BUILDING 1: FOREST MOVIE THEATER (X = -26, Z = -25)
@@ -398,9 +406,9 @@
     var roof = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.7, 24.0), roofMat); roof.position.y = 12.9; roof.rotation.z = -0.06; g.add(roof);
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 13.6), timberMat); frame.position.set(8.25, 5.4, 0); g.add(frame);
 
-    // Positioned at x = 9.25 so it clears the roof overhang (x = 9.0) completely
+    // No rotation.y needed: BoxGeometry(0.35, 1.5, 13.6) already aligns its 13.6m face along the front wall!
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 13.6), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("FOREST MOVIE THEATER", "24x7 LIVE MOVIES • 10m SOUND") }));
-    sign.rotation.y = Math.PI * 0.5; sign.position.set(9.25, 10.4, 0); g.add(sign);
+    sign.position.set(8.25, 10.2, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("theater", bx + 8.55, gy + 5.4, bz, Math.PI * 0.5, 13.0, 7.0, 640, 360);
@@ -420,7 +428,7 @@
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 13.6), timberMat); frame.position.set(-8.25, 5.4, 0); g.add(frame);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 14.0), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("KANNADA LIVE NEWS", "TV9 • PUBLIC TV • SUVARNA LIVE") }));
-    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-9.25, 10.4, 0); g.add(sign);
+    sign.position.set(-8.25, 10.2, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("news", bx - 8.55, gy + 5.4, bz, -Math.PI * 0.5, 13.0, 7.0, 640, 360);
@@ -440,7 +448,7 @@
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9.0, 5.8), timberMat); frame.position.set(7.75, 5.5, 0); g.add(frame);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 13.0), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("NATURE REELS & SHORTS", "24x7 LIVE REELS • 10m SOUND") }));
-    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.75, 11.2, 0); g.add(sign);
+    sign.position.set(7.75, 11.0, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("reels", bx + 8.05, gy + 5.5, bz, Math.PI * 0.5, 5.2, 8.4, 360, 580);
@@ -464,7 +472,7 @@
     glass.position.set(-7.6, 3.0, 0); g.add(glass);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.7, 14.2), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("VILLAGE NATURE MART", "ALL PRODUCTS • REAL BUY") }));
-    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.75, 8.6, 0); g.add(sign);
+    sign.position.set(-7.75, 8.6, 0); g.add(sign);
     scene.add(g);
 
     addZoneRing(13, 22, 0x22c55e);
@@ -1011,6 +1019,7 @@
   }
 
   var clock = new THREE.Clock(), lastTime = 0, lastSync = 0, zoneStatusEl = document.getElementById("zone-status");
+  var firstFramePainted = false;
 
   function animate() {
     requestAnimationFrame(animate);
@@ -1099,6 +1108,11 @@
     drawRadar();
     if (cssRenderer && !fsActiveZone) cssRenderer.render(scene, camera);
     renderer.render(scene, camera);
+
+    if (!firstFramePainted) {
+      firstFramePainted = true;
+      css3dHost.style.opacity = "1";
+    }
   }
   animate();
 
