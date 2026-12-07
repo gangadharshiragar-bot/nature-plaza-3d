@@ -23,7 +23,7 @@
   }
 
   // =========================================================================
-  // 1. DUAL RENDERERS (WebGL 3D World + CSS3D Real YouTube Live Screens)
+  // 1. DUAL RENDERERS (WebGL 3D World + CSS3D Real 24x7 Building Screens)
   // =========================================================================
   var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -223,7 +223,7 @@
     var ctx = c.getContext("2d"); ctx.fillStyle = "#3e2723"; ctx.fillRect(0, 0, 512, 128);
     ctx.strokeStyle = "#d97706"; ctx.lineWidth = 8; ctx.strokeRect(6, 6, 500, 116);
     ctx.fillStyle = "#fef3c7"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.font = "bold 31px Georgia, serif"; ctx.fillText(title, 256, sub ? 48 : 64);
+    ctx.font = "bold 28px Georgia, serif"; ctx.fillText(title, 256, sub ? 48 : 64);
     if (sub) { ctx.fillStyle = "#fcd34d"; ctx.font = "bold 17px Arial, sans-serif"; ctx.fillText(sub, 256, 92); }
     return new THREE.CanvasTexture(c);
   }
@@ -232,6 +232,7 @@
   var stoneMat = new THREE.MeshStandardMaterial({ map: buildStoneTex(), roughness: 0.88 });
   var roofMat = new THREE.MeshStandardMaterial({ map: buildRoofTex(), roughness: 0.78 });
 
+  // Transparent WebGL Punch-Through Material so Live YouTube Screens Shine Through Building Walls
   var screenCutoutMat = new THREE.MeshBasicMaterial({
     color: 0x000000,
     opacity: 0.0,
@@ -255,33 +256,50 @@
   }
 
   // =========================================================================
-  // 4. 24x7 REAL YOUTUBE LIVE SCREENS ON 3D BUILDINGS (MOVIES, KANNADA NEWS, REELS)
+  // 4. DIRECT 24x7 YOUTUBE IFRAME SCREENS ON 3D BUILDINGS (ZERO BLACK SCREEN!)
   // =========================================================================
   var playlists = {
     theater: [
-      { title: "Movie 1: Big Buck Bunny (Full HD)", type: "video", id: "aqz-KE-bpKQ" },
-      { title: "Movie 2: Kannada New Movie Trailers", type: "search", query: "new kannada movie trailer 2026" },
-      { title: "Movie 3: Kannada Full HD Movies", type: "search", query: "kannada full movie hd" },
-      { title: "Movie 4: Sintel Fantasy Movie", type: "video", id: "eRsGyueVLvQ" }
+      { title: "Movie 1: Big Buck Bunny 4K Cinema", id: "aqz-KE-bpKQ" },
+      { title: "Movie 2: Sintel Full Fantasy Movie", id: "eRsGyueVLvQ" },
+      { title: "Movie 3: Tears of Steel Sci-Fi", id: "R6MlUcmOul8" },
+      { title: "Movie 4: Spring Blender Film", id: "WhWc3b3KhnY" }
     ],
     news: [
-      { title: "TV9 Kannada Live 24x7", type: "search", query: "TV9 Kannada Live News" },
-      { title: "Public TV Kannada Live", type: "search", query: "Public TV Kannada Live News" },
-      { title: "Suvarna News 24x7 Live", type: "search", query: "Asianet Suvarna News Live" },
-      { title: "News18 Kannada Live", type: "search", query: "News18 Kannada Live" }
+      { title: "Live News 24x7 Stream 1", id: "9Auq9mYxFEE" },
+      { title: "Live World & India News 2", id: "YDvsBbKfLPA" },
+      { title: "Live 24x7 News & Updates 3", id: "gCNeDWCI0vo" }
     ],
     reels: [
-      { title: "Kannada Trending Reels", type: "search", query: "kannada trending reels shorts" },
-      { title: "Karnataka Travel & Nature Reels", type: "search", query: "karnataka nature travel shorts" },
-      { title: "Viral Comedy & Fun Shorts", type: "search", query: "funny viral shorts india" }
+      { title: "24x7 Relaxing Nature & Music", id: "jfKfPfyJRdk" },
+      { title: "4K Wildlife & Earth Reel", id: "LXb3EKWsInQ" },
+      { title: "Nature Waterfall & Forest Reel", id: "eKFTSSKCzWA" }
     ]
   };
 
   var zoneState = {
-    theater: { idx: 0, paused: false, player: null, ready: false, domEl: null },
-    news: { idx: 0, paused: false, player: null, ready: false, domEl: null },
-    reels: { idx: 0, paused: false, player: null, ready: false, domEl: null }
+    theater: { idx: 0, paused: false, iframe: null, domEl: null, elapsed: 0 },
+    news: { idx: 0, paused: false, iframe: null, domEl: null, elapsed: 0 },
+    reels: { idx: 0, paused: false, iframe: null, domEl: null, elapsed: 0 }
   };
+
+  function buildYouTubeEmbedUrl(videoId, unmuted) {
+    var muteParam = unmuted ? "0" : "1";
+    return "https://www.youtube.com/embed/" + encodeURIComponent(videoId) +
+      "?autoplay=1&mute=" + muteParam +
+      "&loop=1&playlist=" + encodeURIComponent(videoId) +
+      "&controls=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1";
+  }
+
+  function sendYTCommand(iframeEl, funcName, argsArr) {
+    if (!iframeEl || !iframeEl.contentWindow) return;
+    try {
+      iframeEl.contentWindow.postMessage(
+        JSON.stringify({ event: "command", func: funcName, args: argsArr || [] }),
+        "*"
+      );
+    } catch (e) {}
+  }
 
   function create3DYouTubeScreen(zoneKey, px, py, pz, rotY, worldW, worldH, domW, domH) {
     var cutout = new THREE.Mesh(new THREE.PlaneGeometry(worldW, worldH), screenCutoutMat);
@@ -294,17 +312,22 @@
     var wrapper = document.createElement("div");
     wrapper.style.width = domW + "px";
     wrapper.style.height = domH + "px";
-    wrapper.style.background = "#090d16";
+    wrapper.style.background = "#111827";
     wrapper.style.overflow = "hidden";
     wrapper.style.pointerEvents = "auto";
 
-    var targetDiv = document.createElement("div");
-    targetDiv.id = "yt-screen-" + zoneKey;
-    targetDiv.style.width = "100%";
-    targetDiv.style.height = "100%";
-    wrapper.appendChild(targetDiv);
+    var iframe = document.createElement("iframe");
+    iframe.width = "100%";
+    iframe.height = "100%";
+    iframe.style.border = "0";
+    iframe.style.display = "block";
+    iframe.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
+    iframe.allowFullscreen = true;
+    iframe.src = buildYouTubeEmbedUrl(playlists[zoneKey][0].id, false);
+    wrapper.appendChild(iframe);
 
     zoneState[zoneKey].domEl = wrapper;
+    zoneState[zoneKey].iframe = iframe;
 
     var cssObj = new THREE.CSS3DObject(wrapper);
     cssObj.position.set(px, py, pz);
@@ -313,65 +336,16 @@
     scene.add(cssObj);
   }
 
-  function loadYouTubeTrack(zoneKey, idx) {
+  function loadYouTubeTrack(zoneKey, idx, unmuted) {
     var list = playlists[zoneKey];
     idx = (idx + list.length) % list.length;
     var st = zoneState[zoneKey];
     st.idx = idx;
     st.paused = false;
-    var item = list[idx];
-    if (!st.ready || !st.player) return;
-
-    if (item.type === "video") {
-      st.player.loadVideoById(item.id);
-    } else {
-      st.player.loadPlaylist({ listType: "search", list: item.query });
+    st.elapsed = 0;
+    if (st.iframe) {
+      st.iframe.src = buildYouTubeEmbedUrl(list[idx].id, !!unmuted);
     }
-    st.player.playVideo();
-  }
-
-  function bootYouTubePlayers() {
-    if (typeof YT === "undefined" || !YT.Player) return;
-    ["theater", "news", "reels"].forEach(function(z) {
-      var st = zoneState[z];
-      var first = playlists[z][0];
-      var vars = {
-        autoplay: 1,
-        mute: 1,
-        controls: 1,
-        rel: 0,
-        playsinline: 1,
-        loop: 1
-      };
-      if (first.type === "search") {
-        vars.listType = "search";
-        vars.list = first.query;
-      }
-      st.player = new YT.Player("yt-screen-" + z, {
-        width: "100%",
-        height: "100%",
-        videoId: first.type === "video" ? first.id : undefined,
-        playerVars: vars,
-        events: {
-          onReady: function(e) {
-            st.ready = true;
-            e.target.mute();
-            e.target.playVideo();
-          },
-          onStateChange: function(e) {
-            if (e.data === 0) {
-              loadYouTubeTrack(z, st.idx + 1);
-            }
-          }
-        }
-      });
-    });
-  }
-
-  if (window.YT && window.YT.Player) {
-    bootYouTubePlayers();
-  } else {
-    window.onYouTubeIframeAPIReady = bootYouTubePlayers;
   }
 
   // =========================================================================
@@ -390,8 +364,9 @@
     var roof = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.7, 24.0), roofMat); roof.position.y = 12.9; roof.rotation.z = -0.06; g.add(roof);
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 13.6), timberMat); frame.position.set(8.25, 5.4, 0); g.add(frame);
 
+    // Placed at x = 8.65 so full "FOREST MOVIE THEATER" text is 100% visible!
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 13.6), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("FOREST MOVIE THEATER", "24x7 LIVE MOVIES • 10m SOUND") }));
-    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.4, 10.2, 0); g.add(sign);
+    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.65, 10.2, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("theater", bx + 8.55, gy + 5.4, bz, Math.PI * 0.5, 13.0, 7.0, 640, 360);
@@ -411,7 +386,7 @@
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 13.6), timberMat); frame.position.set(-8.25, 5.4, 0); g.add(frame);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 14.0), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("KANNADA LIVE NEWS", "TV9 • PUBLIC TV • SUVARNA LIVE") }));
-    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.4, 10.2, 0); g.add(sign);
+    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.65, 10.2, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("news", bx - 8.55, gy + 5.4, bz, -Math.PI * 0.5, 13.0, 7.0, 640, 360);
@@ -431,7 +406,7 @@
     var frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 9.0, 5.8), timberMat); frame.position.set(7.75, 5.5, 0); g.add(frame);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 13.0), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("NATURE REELS & SHORTS", "24x7 LIVE REELS • 10m SOUND") }));
-    sign.rotation.y = Math.PI * 0.5; sign.position.set(7.9, 11.0, 0); g.add(sign);
+    sign.rotation.y = Math.PI * 0.5; sign.position.set(8.15, 11.0, 0); g.add(sign);
     scene.add(g);
 
     create3DYouTubeScreen("reels", bx + 8.05, gy + 5.5, bz, Math.PI * 0.5, 5.2, 8.4, 360, 580);
@@ -455,7 +430,7 @@
     glass.position.set(-7.6, 3.0, 0); g.add(glass);
 
     var sign = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.7, 14.2), new THREE.MeshBasicMaterial({ map: makeWoodenSignTex("VILLAGE NATURE MART", "ALL PRODUCTS • REAL BUY") }));
-    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-7.8, 8.6, 0); g.add(sign);
+    sign.rotation.y = -Math.PI * 0.5; sign.position.set(-8.15, 8.6, 0); g.add(sign);
     scene.add(g);
 
     addZoneRing(13, 22, 0x22c55e);
@@ -594,7 +569,7 @@
 
     ["theater", "news", "reels"].forEach(function(z) {
       var st = zoneState[z];
-      if (st.ready && st.player) st.player.mute();
+      if (st.iframe) sendYTCommand(st.iframe, "mute");
     });
 
     if (zoneName === "none") {
@@ -603,10 +578,10 @@
     }
 
     var activeSt = zoneState[zoneName];
-    if (activeSt.ready && activeSt.player) {
-      activeSt.player.unMute();
-      activeSt.player.setVolume(85);
-      if (!activeSt.paused) activeSt.player.playVideo();
+    if (activeSt.iframe) {
+      sendYTCommand(activeSt.iframe, "unMute");
+      sendYTCommand(activeSt.iframe, "setVolume", [90]);
+      if (!activeSt.paused) sendYTCommand(activeSt.iframe, "playVideo");
     }
     syncPauseLabel();
     joyMediaPad.classList.add("visible");
@@ -615,13 +590,12 @@
   jmPauseBtn.addEventListener("click", function() {
     if (currentZone === "none") return;
     var st = zoneState[currentZone];
-    if (!st.ready || !st.player) return;
     if (st.paused) {
       st.paused = false;
-      st.player.playVideo();
+      sendYTCommand(st.iframe, "playVideo");
     } else {
       st.paused = true;
-      st.player.pauseVideo();
+      sendYTCommand(st.iframe, "pauseVideo");
     }
     syncPauseLabel();
   });
@@ -629,15 +603,15 @@
   jmSkipBtn.addEventListener("click", function() {
     if (currentZone === "none") return;
     var st = zoneState[currentZone];
-    if (!st.ready || !st.player) return;
-    var cur = st.player.getCurrentTime ? st.player.getCurrentTime() : 0;
-    st.player.seekTo(cur + 10, true);
+    st.elapsed += 10;
+    sendYTCommand(st.iframe, "seekTo", [st.elapsed, true]);
   });
 
   jmChangeBtn.addEventListener("click", function() {
     if (currentZone === "none") return;
-    loadYouTubeTrack(currentZone, zoneState[currentZone].idx + 1);
+    loadYouTubeTrack(currentZone, zoneState[currentZone].idx + 1, true);
     syncPauseLabel();
+    showToast("Playing: " + playlists[currentZone][zoneState[currentZone].idx].title);
   });
 
   jmFullBtn.addEventListener("click", function() {
@@ -657,7 +631,7 @@
 
   document.getElementById("fs-change-btn").addEventListener("click", function() {
     if (!fsActiveZone) return;
-    loadYouTubeTrack(fsActiveZone, zoneState[fsActiveZone].idx + 1);
+    loadYouTubeTrack(fsActiveZone, zoneState[fsActiveZone].idx + 1, true);
     document.getElementById("fs-title").textContent = playlists[fsActiveZone][zoneState[fsActiveZone].idx].title;
   });
 
@@ -959,7 +933,7 @@
 
     ["theater", "news", "reels"].forEach(function(z) {
       var st = zoneState[z];
-      if (st.ready && st.player) st.player.playVideo();
+      if (st.iframe) sendYTCommand(st.iframe, "playVideo");
     });
 
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -1007,6 +981,10 @@
   function animate() {
     requestAnimationFrame(animate);
     var t = clock.getElapsedTime(), dt = Math.min(t - lastTime, 0.05); lastTime = t;
+
+    ["theater", "news", "reels"].forEach(function(z) {
+      if (!zoneState[z].paused) zoneState[z].elapsed += dt;
+    });
 
     var mf = -joyVec.y + (keys["w"] || keys["arrowup"] ? 1 : 0) - (keys["s"] || keys["arrowdown"] ? 1 : 0);
     var mr = joyVec.x + (keys["d"] || keys["arrowright"] ? 1 : 0) - (keys["a"] || keys["arrowleft"] ? 1 : 0);
